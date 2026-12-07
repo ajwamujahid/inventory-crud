@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light;
+  --ink: #162b24;
+  --muted: #52665f;
+  --line: #dce6df;
+  --accent: #176549;
+  background: #edf3ed;
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1200px; margin: auto; padding: 64px 24px; }
+header { margin-bottom: 32px; }
+h1 { font-size: clamp(2.6rem, 6vw, 4rem); letter-spacing: -.065em; margin: 0; line-height: 1; }
+header p { color: var(--muted); margin: 12px 0 0; }
+.workspace { display: grid; grid-template-columns: minmax(240px, .85fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.025em; }
+fieldset { border: 0; margin: 20px 0 0; padding: 0; min-width: 0; }
+label { display: block; font-size: .85rem; font-weight: 650; margin-bottom: 6px; }
+input { width: 100%; margin-bottom: 15px; padding: 10px 11px; border: 1px solid #b8c9be; border-radius: 8px; color: inherit; background: #fafcfb; font: inherit; }
+button { background: white; color: var(--ink); border: 1px solid #b8c9be; border-radius: 8px; padding: 8px 11px; font: 600 .85rem system-ui, sans-serif; cursor: pointer; }
+button:hover { background: #edf3ed; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.primary:hover { background: #104d37; }
+.delete, .error { color: #a1262d; }
+.notice { color: var(--accent); }
+.actions, .section-heading { display: flex; align-items: center; gap: 8px; }
+.section-heading { justify-content: space-between; margin-bottom: 16px; }
+.section-heading span, .empty, small { color: var(--muted); }
+.section-heading span, small { font-size: .85rem; }
+.empty { background: #f6f9f6; border-radius: 8px; padding: 24px; margin: 0; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 12px 9px; border-bottom: 1px solid var(--line); }
+thead { color: var(--muted); background: #f6f9f6; font-size: .85rem; }
+tbody th { overflow-wrap: anywhere; min-width: 110px; }
+small { display: block; font-weight: normal; margin-top: 4px; }
+@media (max-width: 760px) {
+  main { padding: 36px 16px; }
+  .workspace { grid-template-columns: 1fr; }
+  .panel { padding: 18px; }
+}
