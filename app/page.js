@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const empty = { name: '', sku: '', price: '', quantity: '' };
 const amount = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2 });
@@ -23,6 +23,10 @@ export default function Inventory() {
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [tableError, setTableError] = useState('');
+  const [search, setSearch] = useState('');
+  const [onlyOutOfStock, setOnlyOutOfStock] = useState(false);
+  const editor = useRef(null);
 
   async function load() {
     setLoading(true);
@@ -58,7 +62,7 @@ export default function Inventory() {
         ? current.map((row) => row.id === editing ? product : row)
         : [product, ...current]);
       setNotice(editing ? 'Product updated.' : 'Product added.');
-      reset();
+      editor.current.close();
     } catch (problem) {
       setError(problem.message);
     } finally {
@@ -66,26 +70,26 @@ export default function Inventory() {
     }
   }
 
-  function edit(product) {
-    setEditing(product.id);
-    setForm({ ...product, quantity: String(product.quantity) });
+  function openEditor(product) {
+    setEditing(product?.id ?? null);
+    setForm(product ? { ...product, quantity: String(product.quantity) } : empty);
     setError('');
     setNotice('');
-    document.getElementById('name').focus();
+    editor.current.showModal();
+    editor.current.querySelector('#name').focus();
   }
 
   async function remove(product) {
     if (!window.confirm('Delete ' + product.name + '?')) return;
     setPending(true);
-    setError('');
+    setTableError('');
     setNotice('');
     try {
       await api('/' + product.id, { method: 'DELETE' });
       setProducts((current) => current.filter((row) => row.id !== product.id));
-      if (editing === product.id) reset();
       setNotice('Product deleted.');
     } catch (problem) {
-      setError(problem.message);
+      setTableError(problem.message);
     } finally {
       setPending(false);
     }
@@ -104,79 +108,115 @@ export default function Inventory() {
   const totalUnits = products.reduce((total, product) => total + product.quantity, 0);
   const outOfStock = products.filter((product) => product.quantity === 0).length;
 
+  const query = search.trim().toLowerCase();
+  const visibleProducts = products.filter((product) =>
+    (!onlyOutOfStock || product.quantity === 0)
+    && (product.name.toLowerCase().includes(query) || product.sku.toLowerCase().includes(query)),
+  );
+
   return (
-    <>
-      <div className="topbar">
-        <div className="topbar-inner"><span className="brand-mark" aria-hidden="true" /> Inventory</div>
-      </div>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand"><span className="brand-mark" aria-hidden="true">◈</span> Inventory</div>
+        <nav aria-label="Inventory views">
+          <button className="nav-item" aria-pressed={!onlyOutOfStock} onClick={() => setOnlyOutOfStock(false)}>
+            <span aria-hidden="true">▦</span> All products
+          </button>
+          <button className="nav-item" aria-pressed={onlyOutOfStock} onClick={() => setOnlyOutOfStock(true)}>
+            <span aria-hidden="true">◷</span> Out of stock
+          </button>
+        </nav>
+      </aside>
       <main>
-        <header className="page-heading">
-          <h1>Stock overview</h1>
-          <p>Manage products, prices, and stock levels.</p>
+        <header className="hero">
+          <div className="hero-art" aria-hidden="true"><i /><i /><i /></div>
+          <div className="hero-content">
+            <h1>Stock overview</h1>
+            <p>Manage your products, prices, and stock levels.</p>
+            <button className="primary" disabled={!hasInventory || pending} onClick={() => openEditor()}>
+              <span aria-hidden="true">＋</span> Add product
+            </button>
+          </div>
         </header>
         <dl className="metrics">
-          <div><dt>Products</dt><dd>{hasInventory ? count.format(products.length) : '—'}</dd></div>
-          <div><dt>Units in stock</dt><dd>{hasInventory ? count.format(totalUnits) : '—'}</dd></div>
-          <div><dt>Out of stock</dt><dd>{hasInventory ? count.format(outOfStock) : '—'}</dd></div>
+          <div><dt><span className="metric-icon" aria-hidden="true">▦</span>Products</dt><dd>{hasInventory ? count.format(products.length) : '—'}</dd></div>
+          <div><dt><span className="metric-icon mint" aria-hidden="true">↗</span>Units in stock</dt><dd>{hasInventory ? count.format(totalUnits) : '—'}</dd></div>
+          <div><dt><span className="metric-icon amber" aria-hidden="true">◷</span>Out of stock</dt><dd>{hasInventory ? count.format(outOfStock) : '—'}</dd></div>
         </dl>
-        <div className="workspace">
-          <section className="panel editor" aria-labelledby="editor">
-            <h2 id="editor">{editing ? 'Edit product' : 'Add product'}</h2>
-            <form onSubmit={save}>
-              <fieldset disabled={pending || loading || Boolean(loadError)}>
-                <label htmlFor="name">Product name</label>
-                <input {...field('name')} maxLength={120} placeholder="Desk lamp" />
-                <label htmlFor="sku">SKU</label>
-                <input {...field('sku')} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,39}" placeholder="LAMP-01" />
-                <div className="form-row">
-                  <div>
-                    <label htmlFor="price">Unit price</label>
-                    <input {...field('price')} inputMode="decimal" pattern="[0-9]{1,8}(\.[0-9]{1,2})?" placeholder="0.00" />
-                  </div>
-                  <div>
-                    <label htmlFor="quantity">Quantity</label>
-                    <input {...field('quantity')} type="number" min="0" max="4294967295" step="1" placeholder="0" />
-                  </div>
-                </div>
-                <div className="actions">
-                  <button className="primary">{editing ? 'Save changes' : 'Add product'}</button>
-                  {editing && <button type="button" onClick={reset}>Cancel</button>}
-                </div>
-              </fieldset>
-            </form>
-            {error && <p className="error" role="alert">{error}</p>}
-            {notice && <p className="notice" role="status">{notice}</p>}
-          </section>
-          <section className="panel products" aria-labelledby="products">
-            <div className="section-heading">
-              <h2 id="products">Products</h2>
-              {!loading && !loadError && <span>{products.length} {products.length === 1 ? 'product' : 'products'}</span>}
+        <section className="products" aria-labelledby="products">
+          <div className="section-heading">
+            <div className="list-title">
+              <h2 id="products">{onlyOutOfStock ? 'Out of stock' : 'Products'}</h2>
+              {hasInventory && <span className="result-count">{count.format(visibleProducts.length)}</span>}
             </div>
-            {loading && <p className="empty" role="status">Loading inventory…</p>}
-            {loadError && <div className="empty"><p className="error" role="alert">{loadError}</p><button onClick={load}>Try again</button></div>}
-            {!loading && !loadError && (products.length === 0 ? (
-              <div className="empty"><span className="empty-mark" aria-hidden="true" /><strong>No products yet</strong><p>Add your first product using the form.</p></div>
-            ) : (
-              <div className="table-scroll">
-                <table>
-                  <thead><tr><th scope="col">Product</th><th scope="col">Unit price</th><th scope="col">Stock</th><th scope="col">Actions</th></tr></thead>
-                  <tbody>{products.map((product) => (
-                    <tr key={product.id}>
-                      <th scope="row"><strong>{product.name}</strong><small>{product.sku}</small></th>
-                      <td>{amount.format(product.price)}</td>
-                      <td><span className={product.quantity === 0 ? 'stock stock-empty' : 'stock'}>{product.quantity === 0 ? 'Out of stock' : count.format(product.quantity)}</span></td>
-                      <td><div className="actions">
-                        <button disabled={pending} aria-label={'Edit ' + product.name} onClick={() => edit(product)}>Edit</button>
-                        <button className="delete" disabled={pending} aria-label={'Delete ' + product.name} onClick={() => remove(product)}>Delete</button>
-                      </div></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            ))}
-          </section>
-        </div>
+            <div className="search">
+              <input type="search" aria-label="Search products by name or SKU" placeholder="Search name or SKU" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </div>
+          </div>
+          {notice && <p className="notice feedback" role="status">{notice}</p>}
+          {tableError && <p className="error feedback" role="alert">{tableError}</p>}
+          {loading && <p className="empty" role="status">Loading inventory…</p>}
+          {loadError && <div className="empty"><p className="error" role="alert">{loadError}</p><button onClick={load}>Try again</button></div>}
+          {hasInventory && (visibleProducts.length === 0 ? (
+            <div className="empty">
+              <span className="empty-mark" aria-hidden="true">▦</span>
+              <strong>{query ? 'No matching products' : onlyOutOfStock ? 'Nothing is out of stock' : 'No products yet'}</strong>
+              {query && <button onClick={() => setSearch('')}>Clear search</button>}
+              {!query && !onlyOutOfStock && <p>Add a product to start tracking inventory.</p>}
+            </div>
+          ) : (
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Product table">
+              <table>
+                <thead><tr><th scope="col">Product</th><th scope="col">Unit price</th><th scope="col">Stock</th><th scope="col">Actions</th></tr></thead>
+                <tbody>{visibleProducts.map((product) => (
+                  <tr key={product.id}>
+                    <th scope="row">
+                      <div className="product-name"><span aria-hidden="true">{product.name.slice(0, 1).toUpperCase()}</span><div><strong>{product.name}</strong><small>{product.sku}</small></div></div>
+                    </th>
+                    <td>{amount.format(product.price)}</td>
+                    <td><span className={product.quantity === 0 ? 'stock stock-empty' : 'stock'}>{product.quantity === 0 ? 'Out of stock' : count.format(product.quantity)}</span></td>
+                    <td><div className="actions">
+                      <button className="row-action" disabled={pending} aria-label={'Edit ' + product.name} onClick={() => openEditor(product)}>Edit</button>
+                      <button className="row-action delete" disabled={pending} aria-label={'Delete ' + product.name} onClick={() => remove(product)}>Delete</button>
+                    </div></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          ))}
+        </section>
       </main>
-    </>
+      <dialog ref={editor} className="editor" aria-labelledby="editor-title"
+        onCancel={(event) => { if (pending) event.preventDefault(); }}
+        onClose={() => { reset(); setError(''); }}>
+        <div className="editor-heading">
+          <h2 id="editor-title">{editing ? 'Edit product' : 'Add product'}</h2>
+          <button type="button" aria-label="Close product form" disabled={pending} onClick={() => editor.current.close()}>×</button>
+        </div>
+        <form onSubmit={save}>
+          <fieldset disabled={pending}>
+            <label htmlFor="name">Product name</label>
+            <input {...field('name')} maxLength={120} placeholder="Desk lamp" />
+            <label htmlFor="sku">SKU</label>
+            <input {...field('sku')} maxLength={40} pattern={String.raw`[A-Za-z0-9][A-Za-z0-9._\-]{0,39}`} placeholder="LAMP-01" />
+            <div className="form-row">
+              <div>
+                <label htmlFor="price">Unit price</label>
+                <input {...field('price')} inputMode="decimal" pattern={String.raw`[0-9]{1,8}(\.[0-9]{1,2})?`} placeholder="0.00" />
+              </div>
+              <div>
+                <label htmlFor="quantity">Quantity</label>
+                <input {...field('quantity')} type="number" min="0" max="4294967295" step="1" placeholder="0" />
+              </div>
+            </div>
+            <div className="actions">
+              <button type="button" onClick={() => editor.current.close()}>Cancel</button>
+              <button className="primary">{pending ? 'Saving…' : editing ? 'Save changes' : 'Add product'}</button>
+            </div>
+          </fieldset>
+          {error && <p className="error" role="alert">{error}</p>}
+        </form>
+      </dialog>
+    </div>
   );
 }
