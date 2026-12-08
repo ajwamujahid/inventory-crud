@@ -127,3 +127,15 @@ fieldset .actions { justify-content: flex-end; margin-top: 10px; }
   td .actions { gap: 0; }
   .editor { padding: 20px; }
 }
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 14px clamp(12px, 3vw, 23px);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .85rem;
+}

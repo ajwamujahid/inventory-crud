@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+const pageSize = 25;
 const empty = { name: '', sku: '', price: '', quantity: '' };
 const amount = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2 });
 const count = new Intl.NumberFormat('en-PK');
@@ -25,6 +26,7 @@ export default function Inventory() {
   const [notice, setNotice] = useState('');
   const [tableError, setTableError] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [onlyOutOfStock, setOnlyOutOfStock] = useState(false);
   const editor = useRef(null);
 
@@ -61,6 +63,7 @@ export default function Inventory() {
       setProducts((current) => editing
         ? current.map((row) => row.id === editing ? product : row)
         : [product, ...current]);
+      if (!editing) setPage(1);
       setNotice(editing ? 'Product updated.' : 'Product added.');
       editor.current.close();
     } catch (problem) {
@@ -114,15 +117,24 @@ export default function Inventory() {
     && (product.name.toLowerCase().includes(query) || product.sku.toLowerCase().includes(query)),
   );
 
+  const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const offset = (currentPage - 1) * pageSize;
+  const pageProducts = visibleProducts.slice(offset, offset + pageSize);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark" aria-hidden="true">◈</span> Inventory</div>
         <nav aria-label="Inventory views">
-          <button className="nav-item" aria-pressed={!onlyOutOfStock} onClick={() => setOnlyOutOfStock(false)}>
+          <button className="nav-item" aria-pressed={!onlyOutOfStock} onClick={() => { setOnlyOutOfStock(false); setPage(1); }}>
             <span aria-hidden="true">▦</span> All products
           </button>
-          <button className="nav-item" aria-pressed={onlyOutOfStock} onClick={() => setOnlyOutOfStock(true)}>
+          <button className="nav-item" aria-pressed={onlyOutOfStock} onClick={() => { setOnlyOutOfStock(true); setPage(1); }}>
             <span aria-hidden="true">◷</span> Out of stock
           </button>
         </nav>
@@ -150,7 +162,7 @@ export default function Inventory() {
               {hasInventory && <span className="result-count">{count.format(visibleProducts.length)}</span>}
             </div>
             <div className="search">
-              <input type="search" aria-label="Search products by name or SKU" placeholder="Search name or SKU" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <input type="search" aria-label="Search products by name or SKU" placeholder="Search name or SKU" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </div>
           </div>
           {notice && <p className="notice feedback" role="status">{notice}</p>}
@@ -161,14 +173,14 @@ export default function Inventory() {
             <div className="empty">
               <span className="empty-mark" aria-hidden="true">▦</span>
               <strong>{query ? 'No matching products' : onlyOutOfStock ? 'Nothing is out of stock' : 'No products yet'}</strong>
-              {query && <button onClick={() => setSearch('')}>Clear search</button>}
+              {query && <button onClick={() => { setSearch(''); setPage(1); }}>Clear search</button>}
               {!query && !onlyOutOfStock && <p>Add a product to start tracking inventory.</p>}
             </div>
           ) : (
             <div className="table-scroll" tabIndex={0} role="region" aria-label="Product table">
               <table>
                 <thead><tr><th scope="col">Product</th><th scope="col">Unit price</th><th scope="col">Stock</th><th scope="col">Actions</th></tr></thead>
-                <tbody>{visibleProducts.map((product) => (
+                <tbody>{pageProducts.map((product) => (
                   <tr key={product.id}>
                     <th scope="row">
                       <div className="product-name"><span aria-hidden="true">{product.name.slice(0, 1).toUpperCase()}</span><div><strong>{product.name}</strong><small>{product.sku}</small></div></div>
@@ -184,6 +196,16 @@ export default function Inventory() {
               </table>
             </div>
           ))}
+          {hasInventory && pageCount > 1 && (
+            <nav className="pagination" aria-label="Product pages">
+              <span role="status">{count.format(offset + 1)}–{count.format(offset + pageProducts.length)} of {count.format(visibleProducts.length)} products</span>
+              <div className="actions">
+                <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+                <span>Page {currentPage} of {pageCount}</span>
+                <button disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+              </div>
+            </nav>
+          )}
         </section>
       </main>
       <dialog ref={editor} className="editor" aria-labelledby="editor-title"
