@@ -139,3 +139,26 @@ fieldset .actions { justify-content: flex-end; margin-top: 10px; }
   color: var(--muted);
   font-size: .85rem;
 }
+
+.pagination { background: #faf9fc; }
+.page-controls, .page-number, .pagination label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.page-controls:first-child { gap: 14px; }
+.pagination strong { color: var(--ink); }
+.pagination label { margin: 0; }
+.pagination button { min-width: 34px; padding-inline: 7px; }
+.pagination button[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: white; }
+.pagination input, .pagination select {
+  width: 65px;
+  min-height: 38px;
+  border: 1px solid #d4ccdf;
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  padding: 4px 7px;
+  font: inherit;
+}

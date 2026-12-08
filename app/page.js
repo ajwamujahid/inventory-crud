@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const pageSize = 25;
+const pageSizes = [10, 25, 50, 100];
 const empty = { name: '', sku: '', price: '', quantity: '' };
 const amount = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2 });
 const count = new Intl.NumberFormat('en-PK');
@@ -27,6 +27,7 @@ export default function Inventory() {
   const [tableError, setTableError] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [onlyOutOfStock, setOnlyOutOfStock] = useState(false);
   const editor = useRef(null);
 
@@ -196,13 +197,33 @@ export default function Inventory() {
               </table>
             </div>
           ))}
-          {hasInventory && pageCount > 1 && (
+          {hasInventory && visibleProducts.length > 0 && (
             <nav className="pagination" aria-label="Product pages">
-              <span role="status">{count.format(offset + 1)}–{count.format(offset + pageProducts.length)} of {count.format(visibleProducts.length)} products</span>
-              <div className="actions">
-                <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-                <span>Page {currentPage} of {pageCount}</span>
-                <button disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+              <div className="page-controls">
+                <span role="status">Showing <strong>{count.format(offset + 1)}–{count.format(offset + pageProducts.length)}</strong> of <strong>{count.format(visibleProducts.length)}</strong> products</span>
+                <label>Rows
+                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                    {pageSizes.map((size) => <option key={size}>{size}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="page-controls">
+                <button aria-label="First page" disabled={currentPage === 1} onClick={() => setPage(1)}>«</button>
+                <button aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>
+                {[...new Set([1, Math.max(1, currentPage - 1), currentPage, Math.min(pageCount, currentPage + 1), pageCount])].map((number, index, pages) => (
+                  <span className="page-number" key={number}>
+                    {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
+                    <button aria-label={'Page ' + number} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>
+                  </span>
+                ))}
+                <button aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>›</button>
+                <button aria-label="Last page" disabled={currentPage === pageCount} onClick={() => setPage(pageCount)}>»</button>
+                <form key={currentPage} onSubmit={(event) => {
+                  event.preventDefault();
+                  setPage(Number(new FormData(event.currentTarget).get('page')));
+                }}>
+                  <label>Go to <input name="page" type="number" required min={1} max={pageCount} defaultValue={currentPage} /></label>
+                </form>
               </div>
             </nav>
           )}
